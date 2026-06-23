@@ -25,6 +25,62 @@ from pyglet import event
 from pyglet.window import key
 import glooey
 from glooey import drawing
+from collections.abc import Mapping, Sequence, Set
+
+
+def _make_hashable_for_glooey_update(value):
+    """Convert nested update arguments into a hashable form for Glooey deduping."""
+    if isinstance(value, Mapping):
+        return tuple(
+            sorted(
+                (
+                    _make_hashable_for_glooey_update(key),
+                    _make_hashable_for_glooey_update(item),
+                )
+                for key, item in value.items()
+            )
+        )
+
+    if isinstance(value, (str, bytes)):
+        return value
+
+    if isinstance(value, Sequence):
+        return tuple(_make_hashable_for_glooey_update(item) for item in value)
+
+    if isinstance(value, Set):
+        return frozenset(_make_hashable_for_glooey_update(item) for item in value)
+
+    try:
+        hash(value)
+    except TypeError:
+        return id(value)
+
+    return value
+
+
+def _filter_pending_updates_with_unhashable_support(self):
+    """Replacement for Glooey's update filter that supports dict/list arguments."""
+    seen = set()
+    filtered_updates = []
+
+    for update in reversed(self._pending_updates):
+        key = _make_hashable_for_glooey_update(update)
+
+        if key not in seen:
+            seen.add(key)
+            filtered_updates.append(update)
+
+    yield from reversed(filtered_updates)
+
+
+for _glooey_helper_object in vars(glooey.helpers).values():
+    if (
+        isinstance(_glooey_helper_object, type)
+        and hasattr(_glooey_helper_object, "_filter_pending_updates")
+    ):
+        _glooey_helper_object._filter_pending_updates = (
+            _filter_pending_updates_with_unhashable_support
+        )
 
 """
 Contains all classes that define the structure of the custom widgets that are used to populate the GUI.
@@ -913,7 +969,7 @@ class Radio_Button(glooey.RadioButton):
 """ CHECKBOX CLASS """
 
 class Checkbox(glooey.Checkbox):
-    pyglet.resource.path = [".", "image_resources/Checkbox_Images"]
+    pyglet.resource.path = [".", "image_resources/CheckBox_Images"]
     pyglet.resource.reindex()
     custom_checked_base = pyglet.resource.image("checkedBase.png")
     custom_checked_over = pyglet.resource.image("checkedOver.png")
