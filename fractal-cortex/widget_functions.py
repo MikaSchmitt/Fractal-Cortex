@@ -599,11 +599,14 @@ def checkSlicePlaneValidity():
     R_optionMode.D_variables['D_slicePlaneValidity'] = D_slicePlaneValidity
     return validityCheck
 
-def set_numSlicingDirections():
+def set_numSlicingDirections():   
     global numSlicingDirections, slicingDirectionList, startingPositions, directions, D_slicePlaneValidity
     numSlicingDirections = S_numSlicingDirections.entryBox.entryBoxEditableLabel.get_text()
     if numSlicingDirections in NANs:
         numSlicingDirections = 2
+
+    numSlicingDirections = int(numSlicingDirections)
+
     def get_maxHeightOfAllSTLs():
         # Find the max height of the STL (or collection of STL's) to evenly space the startingPositions
         heights = []
@@ -616,60 +619,74 @@ def set_numSlicingDirections():
         return maxHeight
 
     maxHeight = get_maxHeightOfAllSTLs()
-    verticalSpacing = float(maxHeight/int(numSlicingDirections))
-    D_slicePlaneValidity = {}
-    for k in range(int(numSlicingDirections)):
-        D_slicePlaneValidity[str(k)] = True                                     # Initialize all sliceplanes as valid until proven otherwise
-        
-    for k in range(int(numSlicingDirections)-1):
-        startingPositions.append([0.0, 0.0, verticalSpacing+k*verticalSpacing]) # Vertically space out slicing directions when initially spawned
-    directions = [[0.0, 0.0]] * int(numSlicingDirections)
-    slicingDirectionList = list(range(2, int(numSlicingDirections) + 1))        # List of slicing direction numbers starting at 2 and going until n
+    verticalSpacing = float(maxHeight / numSlicingDirections)
 
-    R_optionMode.D_variables['numSlicingDirections'] = numSlicingDirections     # Update this so it can be retrieved from the main script
+    startingPositions = [[0.0, 0.0, 0.0]]
+    for k in range(1, numSlicingDirections):
+        startingPositions.append([0.0, 0.0, k * verticalSpacing])
+
+    directions = [[0.0, 0.0] for _ in range(numSlicingDirections)]
+
+    D_slicePlaneValidity = {}
+    for k in range(numSlicingDirections):
+        D_slicePlaneValidity[str(k)] = True
+
+    slicingDirectionList = list(range(2, numSlicingDirections + 1))        # List of slicing direction numbers starting at 2 and going until n
+
+    R_optionMode.D_variables['numSlicingDirections'] = numSlicingDirections
     R_optionMode.D_variables['startingPositions'] = startingPositions
     R_optionMode.D_variables['directions'] = directions
     R_optionMode.D_variables['D_slicePlaneValidity'] = D_slicePlaneValidity
-    
+
     enable_5_axis_mode()
 
     update_current_selection()
 
 def add_new_slicing_direction():
-    global slicingDirectionList, startingPositions, directions, D_slicePlaneValidity
+    global numSlicingDirections, slicingDirectionList, startingPositions, directions, D_slicePlaneValidity
     if slicingDirectionList[-1] < maxSlicingDirections:
         newMaxValue = slicingDirectionList[-1] + 1
+        numSlicingDirections = newMaxValue
+
         lastZ = startingPositions[-1][2]
-        startingPositions.append([0.0, 0.0, float(lastZ)+5.0])                                              # Spawn the next slicePlane slightly above the last one
+        startingPositions.append([0.0, 0.0, float(lastZ) + 5.0])                                          # Spawn the next slicePlane slightly above the last one
         directions.append([0.0, 0.0])
 
-        S_currentSlicingDirection.update_maxValue(newMaxValue)                                              # Update the size of slicingDirectionList
-        slicingDirectionList = list(range(2, newMaxValue + 1))                                              # Update slicingDirectionList
-        S_currentSlicingDirection.entryBox.entryBoxEditableLabel.set_text(str(slicingDirectionList[-1]))    # Set the current text to the last index
+        S_currentSlicingDirection.update_maxValue(newMaxValue)                                            # Update the size of slicingDirectionList
+        slicingDirectionList = list(range(2, newMaxValue + 1))                                            # Update slicingDirectionList
+        S_currentSlicingDirection.entryBox.entryBoxEditableLabel.set_text(str(slicingDirectionList[-1]))  # Set the current text to the last index
 
-        D_slicePlaneValidity[str(newMaxValue-1)] = True
-        
+        D_slicePlaneValidity[str(newMaxValue - 1)] = True
+
+        R_optionMode.D_variables['numSlicingDirections'] = newMaxValue
+        R_optionMode.D_variables['startingPositions'] = startingPositions
+        R_optionMode.D_variables['directions'] = directions
+        R_optionMode.D_variables['D_slicePlaneValidity'] = D_slicePlaneValidity
+
         update_current_selection()
 
-        R_optionMode.D_variables['numSlicingDirections'] = newMaxValue # Update this so it can be retrieved from the main script
-
 def remove_slicing_direction():
-    global slicingDirectionList, startingPositions, directions, D_slicePlaneValidity
+    global numSlicingDirections, slicingDirectionList, startingPositions, directions, D_slicePlaneValidity
     if slicingDirectionList[-1] > 2:
+        removedIndex = slicingDirectionList[-1] - 1
         newMaxValue = slicingDirectionList[-1] - 1
-        S_currentSlicingDirection.update_maxValue(newMaxValue)                                              # Update the size of slicingDirectionList
-        slicingDirectionList.pop(-1)                                                                        # Update slicingDirectionList
+        numSlicingDirections = newMaxValue
+
+        S_currentSlicingDirection.update_maxValue(newMaxValue)                                            # Update the size of slicingDirectionList
+        slicingDirectionList.pop(-1)                                                                      # Update slicingDirectionList
         startingPositions.pop(-1)
         directions.pop(-1)
 
-        S_currentSlicingDirection.entryBox.entryBoxEditableLabel.set_text(str(slicingDirectionList[-1]))    # Set the current text to the last index
+        S_currentSlicingDirection.entryBox.entryBoxEditableLabel.set_text(str(slicingDirectionList[-1]))  # Set the current text to the last index
 
-        del D_slicePlaneValidity[str(newMaxValue)]
-        
+        D_slicePlaneValidity.pop(str(removedIndex), None)
+
+        R_optionMode.D_variables['numSlicingDirections'] = newMaxValue
+        R_optionMode.D_variables['startingPositions'] = startingPositions
+        R_optionMode.D_variables['directions'] = directions
+        R_optionMode.D_variables['D_slicePlaneValidity'] = D_slicePlaneValidity
+
         update_current_selection()
-
-        R_optionMode.D_variables['numSlicingDirections'] = newMaxValue                                      # Update this so it can be retrieved from the main script
-
 def remove_all_slicing_directions():
     global numSlicingDirections, slicingDirectionList, startingPositions, directions, D_slicePlaneValidity
     numSlicingDirections = 1
@@ -682,10 +699,11 @@ def remove_all_slicing_directions():
 
     D_slicePlaneValidity = {'0': True}
 
-    R_optionMode.D_variables['numSlicingDirections'] = 1 # Update this so it can be retrieved from the main script
-    R_optionMode.D_variables['startingPositions'] = [[0.0, 0.0, 0.0]]
-    R_optionMode.D_variables['directions'] = [[0.0, 0.0]]
-    
+    R_optionMode.D_variables['numSlicingDirections'] = 1
+    R_optionMode.D_variables['startingPositions'] = startingPositions
+    R_optionMode.D_variables['directions'] = directions
+    R_optionMode.D_variables['D_slicePlaneValidity'] = D_slicePlaneValidity
+
     enable_5_axis_mode()
 
 def update_starting_positions():  # This is called every time the up or down button is pressed on a starting position spin box. This should also be called every time the text is updated on them

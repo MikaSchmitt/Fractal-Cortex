@@ -429,7 +429,6 @@ class Graphics_Window(pyglet.window.Window):  # Custom pyglet window which conta
                     self.Render_Preview.draw_toolpaths_from_stored(self.__class__.D_renderedToolpaths[k][3], (0.2, 0.5, 0.8, 0.7))
                     # Draw solid infill a different color
                     self.Render_Preview.draw_toolpaths_from_stored(self.__class__.D_renderedToolpaths[k][4], (0.8, 0.2, 0.5, 0.7))
-                    
 
         # DRAWING SLICE PLANES
         numSlicingDirections = int(R_optionMode.D_variables['numSlicingDirections'])
@@ -440,21 +439,23 @@ class Graphics_Window(pyglet.window.Window):  # Custom pyglet window which conta
             directions = R_optionMode.D_variables['directions']
             colors = self.Render_SlicePlanes.colors
             for k in range(numSlicingDirections):
-                if k != 0:                                      # Skip the initial plane, since the initial slice direction is always normal to the build plate
-                    isValid = D_slicePlaneValidity[str(k)]
+                if k != 0:  # Skip the initial plane, since the initial slice direction is always normal to the build plate
+                    isValid = D_slicePlaneValidity.get(str(k), True)
                     startX = startingPositions[k][0]
                     startY = startingPositions[k][1]
                     startZ = startingPositions[k][2]
                     theta = directions[k][0]
                     phi = directions[k][1]
-                    if isValid:                                 # If the current sliceplane is valid, color it blue
-                        R = colors[k][0]/255.0
-                        G = colors[k][1]/255.0
-                        B = colors[k][2]/255.0
-                        plane_vbo = self.Render_SlicePlanes.define_slicePlane(startX, startY, startZ, theta, phi, radius=50.0)
+                    if isValid:  # If the current sliceplane is valid, color it blue
+                        R = colors[k][0] / 255.0
+                        G = colors[k][1] / 255.0
+                        B = colors[k][2] / 255.0
+                        plane_vbo = self.Render_SlicePlanes.define_slicePlane(startX, startY, startZ, theta, phi,
+                                                                              radius=50.0)
                         self.Render_SlicePlanes.draw_plane(plane_vbo, color=(R, G, B, 0.5))
-                    else:                                       # If the current sliceplane is invalid, color it red
-                        plane_vbo = self.Render_SlicePlanes.define_slicePlane(startX, startY, startZ, theta, phi, radius=50.0)
+                    else:  # If the current sliceplane is invalid, color it red
+                        plane_vbo = self.Render_SlicePlanes.define_slicePlane(startX, startY, startZ, theta, phi,
+                                                                              radius=50.0)
                         self.Render_SlicePlanes.draw_plane(plane_vbo, color=(255.0, 0.0, 0.0, 0.5))
         else:
             self.Render_SlicePlanes.cleanup_current_vbo()
