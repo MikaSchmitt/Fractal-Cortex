@@ -915,24 +915,40 @@ def all_5_axis_calculations(mesh, printSettings, slicingDirections):
 
     global stopSlicing
     stopSlicing = False
+
     def checkForBedNozzleCollisions(chunk, meshSections, transform3DList):
         global stopSlicing
         minAcceptableBedToNozzleClearance = 12.0
         paths_3D = []
-        for layer, path2D in enumerate(meshSections): # Turn 2D paths into 3D paths to make global Z values known
+
+        for layer, path2D in enumerate(meshSections):  # Turn 2D paths into 3D paths to make global Z values known
+            if path2D is None:
+                continue
+
             currentTransform = transform3DList[layer]
-            paths_3D.append(path2D.to_3D(currentTransform))
-            
-        sectionPoints = [path.vertices for path in paths_3D]
+            if not isinstance(currentTransform, np.ndarray) or currentTransform.shape != (4, 4):
+                continue
+
+            try:
+                paths_3D.append(path2D.to_3D(currentTransform))
+            except Exception as e:
+                print(f"Skipping collision check for chunk {chunk}, layer {layer}: {e}")
+                continue
+
+        sectionPoints = [path.vertices for path in paths_3D if path is not None]
         sectionZValuesBySlicePlane = [[point[2] for point in section] for section in sectionPoints]
 
         for layer, section in enumerate(sectionZValuesBySlicePlane):
             theta = directionsRad[chunk][0]
+
+            if round(theta, 8) == 0:
+                continue
+
             for z in section:
                 if stopSlicing == False:
-                    if z <= minAcceptableBedToNozzleClearance: # Only calculate currentBedToNozzleDistance if this point's z value is less than minAcceptableBedToNozzleClearance
-                        currentBedToNozzleDistance = abs(z)/np.sin(theta) # We want this to be larger than 12.0 mm
-                        if currentBedToNozzleDistance < minAcceptableBedToNozzleClearance: # Invalid Point (Collision detected between bed and nozzle)
+                    if z <= minAcceptableBedToNozzleClearance:  # Only calculate currentBedToNozzleDistance if this point's z value is less than minAcceptableBedToNozzleClearance
+                        currentBedToNozzleDistance = abs(z) / np.sin(theta)  # We want this to be larger than 12.0 mm
+                        if currentBedToNozzleDistance < minAcceptableBedToNozzleClearance:  # Invalid Point (Collision detected between bed and nozzle)
                             stopSlicing = True
         return stopSlicing
 
